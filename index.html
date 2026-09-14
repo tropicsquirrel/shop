@@ -725,7 +725,6 @@
       <img class="po-heroimg" src="images/clipboy-emerges-hero.jpg" alt="Clip-Boy emerging from a vault door at dawn" onclick="openImageLightbox('images/clipboy-emerges-full.png')">
     </div>
     <div class="po-countdown" id="poCountdown">Pre-orders close soon</div>
-    <div class="po-herofinal">When pre-orders close, it's gone. No restock, no second batch.</div>
 
     <!-- Viability progress — paid badge units toward PREORDER_GOAL (from po_status). All-or-nothing framing. -->
     <div class="po-progress" id="poProgress" style="display:none">
@@ -2136,7 +2135,7 @@
     donationMaxCents: PREORDER_DONATION_MAX_DEFAULT,
     ship: null,                       // server {us:[c1,c2], intl:[c1,c2]}; null → local poShipCents fallback
     goal: 150,                        // viability threshold in badge units (server PREORDER_GOAL)
-    progress: 0,                      // paid badge units so far (server po_status, 60s cache)
+    progress: 177,                    // LOCKED — pre-orders are closed; 177 is the final count (no live recount)
     live: false,
   };
 
@@ -2206,7 +2205,7 @@
     poRenderProgress();
     poLineupRender();   // load the first "full lineup" carousel frame (img has no static src)
     poLoadStatus();   // fetch server prices/dates → override poCfg, then refresh what's shown
-    poStartProgressPolling();   // keep the live pre-order count fresh (~every 10 min, visible tabs only)
+    // Count is LOCKED at 177 (pre-orders closed) — no live polling. Re-enable poStartProgressPolling() only if a run reopens.
     poLoadTerms();
 
     poRenderColors();
@@ -2264,7 +2263,7 @@
   // fail-closes at the deadline (Preorder.gs returns HTTP 410), so this is the UX mirror of that.
   function poIsClosed() { return !!(poCfg.deadline && Date.now() >= poCfg.deadline.getTime()); }
 
-  var poProgressLoaded = false;   // flips true once po_status returns (or fails) — until then, show a spinner
+  var poProgressLoaded = true;   // count is LOCKED at 177 (pre-orders closed) — render it at once, no spinner
   function poRenderProgress() {
     var wrap = document.getElementById('poProgress'); if (!wrap) return;
     var goal = poCfg.goal || 150, n = poCfg.progress || 0;
@@ -2323,7 +2322,7 @@
         // Server is authoritative for each color's price class + backer flag (kills shown-vs-charged drift).
         if (d.colors) { PO_COLORS.forEach(function(c){ var s = d.colors[c.id]; if (s) { if (s.cls) c.cls = s.cls; c.ks = !!s.ks; } }); }
         if (typeof d.goal === 'number') poCfg.goal = d.goal;
-        if (typeof d.progress === 'number') poCfg.progress = d.progress;
+        // progress is LOCKED at 177 (pre-orders closed) — deliberately ignore the server count here.
         poCfg.live = !!d.live;
         // Refresh anything already rendered with the fallback values.
         poRenderConfigStrings();
