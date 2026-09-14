@@ -2238,7 +2238,7 @@
   function poRenderConfigStrings() {
     var est = document.getElementById('poShipEst'); if (est) est.textContent = poCfg.shipEstimate;
     var fp = document.getElementById('poFromPrice'); if (fp) fp.textContent = 'From $' + (poCfg.baseCents / 100).toFixed(2) + ' + shipping';
-    var fp2 = document.getElementById('poFromPrice2'); if (fp2) fp2.textContent = 'From $' + (poCfg.baseCents / 100).toFixed(0);
+    var fp2 = document.getElementById('poFromPrice2'); if (fp2) fp2.textContent = poIsClosed() ? 'CLOSED' : ('From $' + (poCfg.baseCents / 100).toFixed(0));
   }
 
   // Pull live prices/dates/flags from the Run-2 backend; fall back silently to defaults on failure.
@@ -2260,6 +2260,10 @@
       return { date: g.day + ' ' + g.month + ' ' + g.year, time: g.hour + ':' + g.minute + ' Central US' };
     } catch (e) { return null; }
   }
+  // Pre-order window closed? (deadline reached). Ordering is disabled client-side; the backend also
+  // fail-closes at the deadline (Preorder.gs returns HTTP 410), so this is the UX mirror of that.
+  function poIsClosed() { return !!(poCfg.deadline && Date.now() >= poCfg.deadline.getTime()); }
+
   var poProgressLoaded = false;   // flips true once po_status returns (or fails) — until then, show a spinner
   function poRenderProgress() {
     var wrap = document.getElementById('poProgress'); if (!wrap) return;
@@ -2284,13 +2288,20 @@
     wrap.style.display = 'block';
     fill.style.width = pct + '%';
     fill.classList.toggle('funded', funded);
+    var closed = poIsClosed();
     document.getElementById('poProgressLabel').textContent = (funded ? '✓ FUNDED · ' : '') + n + ' pre-ordered' + (funded ? '' : ' so far');
-    document.getElementById('poProgressGoalNote').textContent = funded ? 'no cap · still open' : ('min. ' + goal + ' to build');
+    document.getElementById('poProgressGoalNote').textContent = funded
+      ? (closed ? 'closed · building' : 'no cap · still open')
+      : (closed ? 'closed' : ('min. ' + goal + ' to build'));
     var copy = document.getElementById('poProgressCopy');
     if (funded) {
-      copy.innerHTML = '<strong>Greenlit &mdash; we passed ' + goal + '!</strong> Run 2 is happening. No cap: every pre-order ships, on or about ' + poEsc(poCfg.shipEstimate) + '.';
+      copy.innerHTML = closed
+        ? '<strong>Greenlit &mdash; we passed ' + goal + '!</strong> Pre-orders are closed &mdash; now building. Every pre-order ships, on or about ' + poEsc(poCfg.shipEstimate) + '.'
+        : '<strong>Greenlit &mdash; we passed ' + goal + '!</strong> Run 2 is happening. No cap: every pre-order ships, on or about ' + poEsc(poCfg.shipEstimate) + '.';
     } else {
-      copy.innerHTML = '<strong>' + goal + ' pre-orders greenlights Run 2</strong> by ' + poEsc(poFmtDeadline()) + ' &mdash; ' + goal + ' is the minimum to build, not a limit (every pre-order past it still ships).<br>If we fall short, <strong>every pre-order is refunded in full</strong> &mdash; no risk to you.';
+      copy.innerHTML = closed
+        ? 'Pre-orders are closed.'
+        : '<strong>' + goal + ' pre-orders greenlights Run 2</strong> by ' + poEsc(poFmtDeadline()) + ' &mdash; ' + goal + ' is the minimum to build, not a limit (every pre-order past it still ships).<br>If we fall short, <strong>every pre-order is refunded in full</strong> &mdash; no risk to you.';
     }
   }
   function poLoadStatus() {
@@ -2368,6 +2379,7 @@
   // A contribution > $100 pops the same confirm modal before charging (badge + donation = ONE session).
   function poSubmitCheckout() {
     var m = document.getElementById('poMsg');
+    if (poIsClosed()) { if (m) { m.style.color = 'var(--pip-amber)'; m.textContent = 'Pre-orders have closed. Questions? coruscantproductions@gmail.com'; } return; }
     var cart = {}, total = 0;
     PO_COLORS.forEach(function(c){ var q = poState.cart[c.id] || 0; if (q > 0) { cart[c.id] = q; total += q; } });
     if (total === 0) { if (m) { m.style.color = 'var(--pip-amber)'; m.textContent = 'Choose at least one color.'; } return; }
@@ -2671,7 +2683,7 @@
 
     if (qty === 0) {
       cartEl.style.display = 'none';
-      btn.disabled = true; btn.textContent = 'SELECT COLORS ABOVE';
+      btn.disabled = true; btn.textContent = poIsClosed() ? 'PRE-ORDERS CLOSED' : 'SELECT COLORS ABOVE';
       usBtn.classList.remove('attention'); intlBtn.classList.remove('attention');
       var omniHide = document.getElementById('poOmnitag'); if (omniHide) omniHide.style.display = 'none';
       var odHide = document.getElementById('poOrderDonate'); if (odHide) odHide.style.display = 'none';
@@ -2718,7 +2730,10 @@
     cartEl.style.display = 'block';
 
     // PREVIEW: the buy button never initiates checkout (onclick set in poEnter).
-    if (overCap) {
+    if (poIsClosed()) {
+      btn.disabled = true; btn.textContent = 'PRE-ORDERS CLOSED';
+      usBtn.classList.remove('attention'); intlBtn.classList.remove('attention');
+    } else if (overCap) {
       btn.disabled = true; btn.textContent = 'CONTACT US FOR 5+';
       usBtn.classList.remove('attention'); intlBtn.classList.remove('attention');
     } else if (!poState.delivery) {
@@ -2802,7 +2817,7 @@
     var el = document.getElementById('poCountdown');
     if (!el) return;
     var diff = poCfg.deadline.getTime() - Date.now();
-    if (diff <= 0) { el.textContent = 'Pre-orders are closed — this was the only run. Now building; ships ~' + poCfg.shipEstimate + '.'; el.removeAttribute('data-cd'); return; }
+    if (diff <= 0) { el.textContent = 'Pre-orders are closed. Now building; ships ~' + poCfg.shipEstimate + '.'; el.removeAttribute('data-cd'); return; }
     var d = Math.floor(diff / 86400000);
     var h = Math.floor(diff % 86400000 / 3600000);
     var m = Math.floor(diff % 3600000 / 60000);
