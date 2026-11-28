@@ -317,3 +317,27 @@ It is a separate change with its own `precommit-review` and threat-pass, and its
 - **Q2 time zone:** default Central.
 - **Q3:** the deployment IDs are recorded at step 0; the rollback versions (post-D7) are recorded at step 1.
 - **The 5 editor files:** owner, step 0.
+
+## 8. Revision note (2026-11-28, after approval; facts learned, no design change to this feature)
+
+- **Four deployments, not two.** The owner gave the pre-D7 versions. Repo usage:
+
+| Deployment | Pre-D7 version | Used by |
+|---|---|---|
+| `AKfycbwwBg…` | v75 | Run-2 pre-order API (`index.html:2115`) |
+| `AKfycbyRy9S7…` | v69 | "Public": `index.html:1190`, `where/` pages (`HANDOFF.md:107`) |
+| `AKfycbzkA_…` | v67 | Run-1 ship-prefs (`shipping.html:195`). This feature's dedicated deployment |
+| `AKfycbxTtD…` | v44 | "Admin" fulfillment UI (`HANDOFF.md:108`) |
+
+  Every one runs the same `doGet`, so D7 must cover **all four**. Wherever this plan says "both
+  deployments", read "all four". The post-check in step 8 applies to the three that are not this
+  feature's dedicated deployment.
+- **D7 enumeration run** (evidence `gas-tests/evidence/2026-11-28-d7-public-functions.txt`): 79 public
+  functions across the 10 files. Anonymous HtmlService surfaces: `?action=fulfill` without a key
+  (`Code.gs:327-332`) and `?action=unsubscribe` (`interest.gs:170`). If the exposure reproduces, the
+  worst items are forged payment (`handlePaymentSuccess` / `handleStripeWebhook` with a caller-supplied
+  session), caller-priced checkout (`poCreateStripeSession` / `poLogOrder`), and attacker-written mail
+  from the verified alias (`sendRunTwoOutreach`). D7 therefore gets its own short spec and review.
+- **Q1 resolved:** col X = Stripe `address.country` (`orderAmounts.gs:96`, `extractShipping_`
+  `:78-99`), ISO-2 `[RECALLED: Stripe format]`; the step-4 preview confirms it on real data. **Q2:** Central.
+- **R0b:** with all 10 files present the collision gate runs fully (40/40, 0 skipped).
