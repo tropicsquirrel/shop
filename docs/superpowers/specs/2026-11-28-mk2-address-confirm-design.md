@@ -14,6 +14,9 @@ mediated cross-relay between them:
 Overruled findings: none.
 Deferred by owner decision: the pre-existing public-function exposure, to a separate change (Q6).
 
+**r4 amendment (2026-11-28, from the Gate 2 plan review; see §8).** These are additive spec requirements
+the plan reviewers found missing. No approved requirement is weakened.
+
 - **Prior art (Gate 0):** `docs/superpowers/research/2026-11-28-mk2-address-confirm-prior-art.md` (commit 5b98986).
 - **Citations:** refer to the owner's editor copies dropped in the repo root on 2026-11-28 (gitignored).
 - **Tags:** `[UNVERIFIED]` = not checked. `[RECALLED]` = from memory or docs, not read in this repo or run.
@@ -222,15 +225,15 @@ Priority: **P0** must ship, **P1** should ship, **P2** nice to have.
   - now < hard expiry (R11);
   - AD is empty.
   - The deadline (R10) is **not** part of the gate. It only sets `editable`.
-- **`addr_get`** (read). Returns:
+- **R13a (P0) `addr_get`** (read). Returns:
   - first name, code, items, the current S–Y, region, the country list the form may offer (OD6), the
     deadline ISO and display string, `confirmedAt`, `updatedAt`, and `editable` (now < deadline);
   - **never** AC, AD or AE.
-- **`addr_confirm`** (write; requires `editable`). Under the lock it:
+- **R13b (P0) `addr_confirm`** (write; requires `editable`). Under the lock it:
   - re-checks the gate;
   - sets AA.
   - It is idempotent and sends no email.
-- **R14 `addr_update`** (write; requires `editable`).
+- **R14 (P0) `addr_update`** (write; requires `editable`).
   - **Validation (before the lock):**
     - **Strip** `[\r\n\u0000-\u001f‪-‮⁦-⁩]` from every field (T-F3: newline and bidi
       spoofing in the Sheet, email and Discord). Apply length caps and `shipClean_`
@@ -323,6 +326,7 @@ Priority: **P0** must ship, **P1** should ship, **P2** nice to have.
   - `MailApp.getRemainingDailyQuota()`;
   - whether `ADDR_SECRET` and `DISCORD_WEBHOOK_URL` exist;
   - the active-user email, and whether it matches `CONFIG.OWNER_EMAIL` (R1);
+  - the count of **live** Orders rows whose Z is already set (must be 0 before the first live send);
   - every planned R7b repair (`zip-repaired`), plus `intl-numeric-postal` and `needs-manual` entries.
 - **R19 (P0)** `addrConfirmSendTest()`.
   - It reads the test tab `Orders_AddrTEST`. The owner seeds it with rows copied from real orders, then
@@ -400,7 +404,9 @@ Priority: **P0** must ship, **P1** should ship, **P2** nice to have.
   - Mitigation: R15 + AC + O1.
 - No US↔intl change, no price adjustment, no phone capture, no address-verification API.
 - No reminder or second email, and no Discord digest.
-- No change to `doPost`, checkout, the payment handler, or the store deployment's version.
+- No change to `doPost`, checkout or the payment handler. **This feature** never causes a store-deployment
+  New version. The single sanctioned store redeploy belongs to the separate Q6 change, and it happens
+  before any of this feature's code exists in HEAD (§8, "O3 step 0 restated").
 - No fix to the pre-existing public-function exposure (R1 note; Q6), to `innerHTML` in
   `Fulfill.html:239-244, 291`, or to the inert Run-1 debug block (`Code.gs:292-300`).
 
@@ -448,3 +454,61 @@ Priority: **P0** must ship, **P1** should ship, **P2** nice to have.
   `[RECALLED]`, not reproduced; that change starts by reproducing it.
 - **Q7.** RESOLVED (owner, 2026-11-28): "fix them". Domestic ZIPs that lost leading zeros are padded
   automatically by the send path, after the preview has listed every repair (R7b).
+
+## 8. r4 amendment (Gate 2 plan-review findings that change the spec)
+
+Plan-review lenses: **V** (verification design) and **R** (sequencing and rollout).
+
+- **A1 (P0) Halt switch** (R-M3). Deleting `ADDR_SECRET` alone does not stop the flow: the R19/R20
+  senders recreate the secret when it is missing (R12). Add Script Property `ADDR_HALT`. When it is
+  non-empty:
+  - every endpoint answers `invalid`;
+  - every sender refuses;
+  - **no** code path creates `ADDR_SECRET`.
+  - The incident kill is therefore: set `ADDR_HALT`, then optionally delete `ADDR_SECRET`.
+  - Emails already sent, and the "we'll ship here by <date>" promise they carry, cannot be recalled.
+    The owner contacts those customers by hand.
+- **A2 (P0) Test-passed interlock** (R-L3). `addrConfirmSendLive` additionally requires Script Property
+  `ADDR_TEST_OK`, which the owner sets at the end of O3 step 10, after the test-tab run passes.
+- **A3 (P0) Build fingerprint** (R-M2). `AddrConfirm.gs` carries the constant `ADDR_BUILD = '<first 12
+  hex of the sha256 of the file with this line blanked>'`.
+  - Every wrapper logs it, and `addr_get` returns it.
+  - It lets the owner and the agent prove that the editor HEAD, the dedicated deployment version and the
+    reviewed local file are the same bytes.
+  - Owner tools run HEAD while endpoints run the deployment version. Any `AddrConfirm.gs` change after the
+    test run therefore requires a new dedicated version **and** a repeat of the O3 step 9–10 token and gate
+    checks.
+- **A4 (P0) Page/backend agreement** (R-M1). The R20 preflight fetches the `ADDR_PAGE_URL` body and asserts
+  it contains the Script Property `EXEC_URL` string. A page pointed at another deployment would strand
+  every emailed link.
+- **A5 (P0) ZIP-repair audit** (R-M4). Each R7b write-back appends an `Addr_Alerts` row
+  `type=zip-repair, code, old, new` **before** writing Y.
+  - Repairs never go into AC, so R21 `original` (the first AC entry's `prev`) still means the post-repair
+    checkout address.
+  - The other live-sheet shaping steps (R7: column insert, headers, `@` format) are additive and have no
+    rollback beyond "leave them". That is accepted.
+- **A6 (P0) R2 class precedence** (V-6). When an order matches several classes, it takes the first in
+  this list:
+  1. `unknown-status`
+  2. `check-stripe`
+  3. `packed`
+  4. `refunded`
+  5. `unpaid`
+  6. `eligible`
+  - "Every Mk2 row is `paid`" means the Mk2 rows; a non-Mk2 row (OMNITAG) that is `fulfilled` still makes
+    the order `packed` (R2, which says "any row").
+- **A7 (P1) Identity in the refusal** (R-L1). `addrRequireOwner_`'s exception message includes the
+  observed active-user email. Without it, a mismatch would throw before the R18 preview could log the
+  identity. Only the caller sees the message, and an anonymous caller sees `''`.
+- **A8 (P0) Never regenerate an existing secret** (V-6). If `ADDR_SECRET` exists, no code path writes it.
+  Regenerating it would silently invalidate every link already sent.
+- **A9 (P0) R7b clarification** (V-6). A domestic postal value that is a **string** of fewer than 5 digits
+  is `needs-manual`, never padded. Padding applies only to numbers (the coerced case).
+- **A10 (P0) No disclosure before the fix** (R-M7). This spec and the plan name exposed functions. Neither
+  is pushed to the public repo until the Q6 change (O3 step 0) is live on **both** deployments.
+- **O3 step 0 restated** (R-H1). The Q6 guard only takes effect through a New version of each deployment
+  that serves HtmlService pages: the store and the dedicated one. That is the **one** sanctioned store
+  redeploy in this whole effort, and it must happen **before** `AddrConfirm.gs` is pasted, so the store
+  snapshot contains no address-confirmation code. The owner records both deployments' IDs and current
+  version numbers first, as the rollback target. After every later deploy, `store/exec?action=addr_get`
+  must still answer `Unknown action`.
