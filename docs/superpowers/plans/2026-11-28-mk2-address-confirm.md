@@ -360,3 +360,8 @@ It is a separate change with its own `precommit-review` and threat-pass, and its
 - **§3.1 fake row superseded (2026-11-29, spec §10 A12):** `setNumberFormat('@')` DOES convert stored numbers and
   Dates to their display text in real Sheets (owner control experiment). The fake now converts, and the sender
   repairs all lost-zero ZIPs from a pre-shape snapshot at prepare time.
+- **Step 9 complete (2026-11-29)** on D1 `ADDR_BUILD a39502ca87f5`, dedicated deployment v82 (v80 r1, v81 r2 superseded). The live
+  test run found two real-Sheets behaviors the fakes had wrong (plain-text format converts stored numbers; appendRow
+  converts digit-only text even in a plain-text column), both fixed and re-verified live (spec §10). Every §3.4 row passed
+  except the server-side cross-region refusal, which the page's region-limited country list prevents from being sent
+  (covered by the harness, M6). `ADDR_TEST_OK` is set; the test tabs are deleted. Next: step 10, the live send, on the owner's go.
