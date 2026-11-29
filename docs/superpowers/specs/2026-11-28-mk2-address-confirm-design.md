@@ -558,3 +558,9 @@ Open, for the owner (not folded): per-order link revocation vs "never clear AD b
 (TP-1); a separate `ADDR_EXEC_URL` property, since `EXEC_URL` is also read by `interest.gs:35` (OPS-5); a
 sixth test-tab preview wrapper, which would amend R1 (F1 option). Follow-ups: UX-3..UX-7, OPS-3, TP-2, and
 making `backfillOrderAmounts` (`orderAmounts.gs:48-67`) skip rows whose AC or AB is set (TP-4).
+
+**Owner answers (2026-11-29 interview):** TP-3 "Rule only": never clear AD before the order's deadline (no
+per-order revocation). TP-1 "Central, never change": `ADDR_TZ` is not set or changed after the first live
+send. OPS-5 "Keep shared + note": `EXEC_URL` stays shared with `interest.gs`. F1 "No, keep five": R1
+unchanged. Publishing `address.html` (merge to main + push) waits for the clean probe and paste #2. The old
+`poEmailConfirmations` trigger is deleted after a J-empty check (D7 spec R-5, closed as obsolete).
