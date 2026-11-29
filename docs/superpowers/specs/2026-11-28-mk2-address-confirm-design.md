@@ -564,3 +564,34 @@ per-order revocation). TP-1 "Central, never change": `ADDR_TZ` is not set or cha
 send. OPS-5 "Keep shared + note": `EXEC_URL` stays shared with `interest.gs`. F1 "No, keep five": R1
 unchanged. Publishing `address.html` (merge to main + push) waits for the clean probe and paste #2. The old
 `poEmailConfirmations` trigger is deleted after a J-empty check (D7 spec R-5, closed as obsolete).
+
+## 10. A12 correction (2026-11-29, live test run): the plain-text format DOES convert stored values
+
+R7 above says "The format does not convert values already stored". **That is false** for real Google Sheets.
+Owner control experiment (2026-11-29): A1 = 2904, `=ISNUMBER(A1)` is TRUE; after Format, Plain text, it is FALSE.
+Setting `@` turns each stored number or Date into its displayed text (2904 to "2904"; under a `00000` custom
+format, "02904"; a Date to its display string). The test-tab run showed it twice: a copied lost-zero ZIP was
+skipped as 4-digit text, and a `00000`-formatted one was sent as "02904" with no repair. Evidence:
+`gas-tests/evidence/2026-11-29-step9-live-format-coercion.txt` (gitignored).
+
+Consequence and fix (D1 `ADDR_BUILD 50767bddbf56`): the sender takes its classification snapshot of the tab
+BEFORE shaping, under the same lock as the shaping, and immediately after shaping repairs EVERY eligible,
+not-yet-emailed, not-frozen lost-zero ZIP from that snapshot (A5 alert row first, then the padded text, then
+a read-back; a mismatch refuses that order). Repair is therefore done once for the whole tab on the first run,
+not per send, so orders queued by the quota keep their repaired ZIP. Needs-manual decisions (including Date
+cells) use the pre-shape snapshot. Every skipped order now logs a reason (no address data). The harness fake
+now models the conversion (plan §3.1's "does not convert" fake row is superseded).
+
+Residual: a Date typed into S-Y is detectable only on the run that first shapes the tab; after that it is
+display text. The live probe found 0 needs-manual orders among 171 eligible, so no such cell exists today.
+
+**§10 final design (2026-11-29, D1 `ADDR_BUILD 4238d27af6f7`, after two more confirmation rounds).** Three
+consecutive reviews each found another crash point between "format the tab" and "repair the ZIPs", so the
+sequence was made crash-safe by construction instead. Under the prepare lock: every refusal first; then the
+alerts sheet and the Z-AE columns/headers (no existing S-Y cell touched); then, per lost-zero ZIP of any
+not-emailed, not-frozen Mk2 order: A5 alert row, `00000` format on that one cell (still a number, displayed
+padded), `@` on that cell (gives the text "0xxxx", per the live run-2 observation), write, read back; a repair
+throw aborts before the next step; the bulk `@` on S:AE is the LAST write. Invariant: at every crash point each
+lost-zero ZIP is either still a number (the next run repairs it) or already the padded text. Tested by injecting
+a failure at each of the 59 Sheets calls of a prepare and re-running. Residuals: a crash after an A5 row can add
+a duplicate A5 row; a read-back mismatch is refused once and then needs a hand fix.

@@ -357,3 +357,6 @@ It is a separate change with its own `precommit-review` and threat-pass, and its
 - **§4 completeness** is enforced by `gas-tests/completeness.test.mjs` (40 P0 IDs, extracted). Its first run was
   red on R13a and R22; rows M10b and M36 were added.
 - **Gate 3 review** (`fake-ultrareview`) and its folds are recorded in spec §9 (A11).
+- **§3.1 fake row superseded (2026-11-29, spec §10 A12):** `setNumberFormat('@')` DOES convert stored numbers and
+  Dates to their display text in real Sheets (owner control experiment). The fake now converts, and the sender
+  repairs all lost-zero ZIPs from a pre-shape snapshot at prepare time.
