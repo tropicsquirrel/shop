@@ -4,6 +4,10 @@ Status: r3 (round 1 folded: threat T1-T12, platform P1-P20; round 2: both lenses
 threat S1 sheet-side callers + S2 gate from harness context + ticket minors, platform S1 single save +
 S2 meta-tag injection). Round 3 confirmation pass: 2 substantive (gate (i) file set/injected keys;
 V1b replay criterion) + 5 minor, all folded. APPROVED for planning/coding.
+Gate 3 (code) review 2026-11-29, fake-ultrareview (4 lenses + coherence + threat-pass + verify, 9 agents):
+1 HIGH pre-existing (R-4 Stripe key exposure, verified), 2 MED introduced (R4 untested; trigger rollback
+missing; both verified, folded), test gaps folded (S13-S17), stale refs folded, R-5 tracked.
+Post-fold confirmation pass: 1 substantive (R-5 vs R-1 contradiction) + 6 minor, all folded; S18 added.
 Parent: Mk2 address-confirm spec §8 Q6 (owner: "6: yes").
 DISCLOSURE HOLD: this file lives only on local branch `mk2-addr-confirm` until D7 is live on all four
 deployments.
@@ -92,7 +96,7 @@ so V5 checks every archived ID. The front-end files reference exactly the 4 acti
   plain-HTML context, not a `<script>` literal (how `<?= ?>` renders inside `<script>` is not documented,
   r2 P-S2): `<meta id="fticket" content="<?= ticket ?>">`, read with
   `document.getElementById('fticket').content`; ticket chars are `[0-9.a-f]`, so escaping cannot alter
-  it. `Fulfil.html` passes it on both calls (`Fulfil.html:220`, `:278`); on `Not authorized.` the page
+  it. `Fulfil.html` passes it on both calls (base `Fulfil.html:220`, `:278`; after D7 `:227`, `:285`); on `Not authorized.` the page
   shows "Session expired - reload the page". `Fulfil.html` has no `<?` today (grep), so templating it
   cannot mis-parse.
 - **D7-R3 (P1)** Shared `requireOwner_()` guard (throws unless `Session.getActiveUser().getEmail()`
@@ -150,12 +154,36 @@ so V5 checks every archived ID. The front-end files reference exactly the 4 acti
   key's match result, never the key; `:322` logs the email on the fallback path). Rotate `FULFILL_TOKEN` after D7 if the URL ever went beyond the two of them, AND delete
   `FULFILL_TICKET_SECRET` at the same time (rotating the key alone leaves minted tickets valid up to
   12 h; a new secret is auto-created on the next authorized load).
+- **R-4 (Gate 3 review, HIGH, pre-existing, LIVE before D7)** D7 closes the door but cannot revoke what
+  already left. Pre-D7 `poStripeKey(useTest)` was public (`gas-tests/d7-base/preorder.gs:97-99`) and
+  returns `CONFIG.STRIPE_SECRET_KEY` (live) or `STRIPE_TEST_SECRET_KEY`; with the reproduced anonymous
+  channel, any visitor could read the live Stripe secret key. Other pre-D7 public readers exposed PII
+  — bulk: `buildKsCreditsList` (every paid KS order's code, email, backer name), `previewShippingPrefRecipients`
+  (code + email of every shipping customer); per-row: `findKsBackerRow`, `findKsBackerRowByEmail`,
+  `verifyStripeSession`, `fulfillLookup`, `sendShippingPrefEmails` (an email in an error result) — which
+  cannot be recalled. Secret sweep (confirmation pass, criterion: every pre-D7 public function whose body
+  reads a credential Script Property or CONFIG, all returns read): `poStripeKey` is the ONLY one returning
+  a credential. REQUIRED after D7 is live on all 4 (not before: a new key would be exposed the same way):
+  roll the live Stripe secret key (and the test key) in the Stripe Dashboard and update the Script
+  Properties `STRIPE_SECRET_KEY` / `STRIPE_TEST_SECRET_KEY`; then review Stripe Developers → Logs for API
+  requests that did not come from this script. Whether the key was ever taken is unknown.
+- **R-5 (pre-existing, LATENT, tracked)** `poEmailConfirmations` (trigger target, unguarded by R4) takes
+  no lock, so two concurrent runs can double-send a confirmation (reproduced in a fake by the review).
+  After D7 a stranger can no longer OPEN a page to start it; a stale tab (until V1b settles §1.2), a key
+  holder, or a manual run colliding with its scheduled run still can (interval not recorded in the
+  repo). Not changed here (no trigger-code edits in D7); follow-up.
 - **R-3** Every rolled-back deployment re-opens the hole; rollback is for a broken store only, with a
-  same-day re-fix.
+  same-day re-fix. A web rollback AFTER the R-4 key roll serves public `poStripeKey` again and exposes
+  the NEW key: roll the Stripe keys again after the re-fix.
 
 ## 5. Verification
 
-Local (harness loads the REAL files, `gas-tests/harness.mjs`; each test sabotaged, Gate 3):
+Local (harness loads the REAL files, `gas-tests/harness.mjs`; every requirement R1-R7 has at least one
+sabotage row in `gas-tests/d7-sabotage.mjs` (18 rows + neutral control M0, temp copies); recorded run
+`gas-tests/evidence/d7-sabotage-2026-11-29T01-26-52-695Z.txt`: ALL CAUGHT + control OK. Tests with no
+row of their own: the count precondition, L1(iv), "owner (any case) passes", "refusal names identity". Gate 3 review
+added tests for whole-HMAC compare, the lock re-read, both expired-message paths, R4 (triggers unguarded)
+and look-alike owner identities, each with its own sabotage row S13-S17):
 - **L1** R1 gate (i)-(iv). Sabotage: leave one helper un-renamed → (i) red; rename a definition but not
   one call → (ii)/(iii) red.
 - **L2** R2: valid ticket → lookup runs; missing / wrong-HMAC / expired / other-prefix ticket → error,
@@ -211,10 +239,22 @@ Live, AFTER New version on all 4:
    interest.gs, orderAmounts.gs, where.gs, Fulfill.html) — ALL of them first, saving NOTHING in between
    and pressing no Run (most renamed helpers cross files, so a partially saved HEAD throws
    ReferenceError in any trigger that fires, incl. `syncReservedOrders`; r2 P-S1) — then one Save,
-   right after a trigger run, and checks V6 on the very next run of each trigger. From Save until step 4 the
+   right after a trigger run, and checks V6 on the very next run of each trigger (if red: the TRIGGERS
+   rollback in step 5, immediately). Rollback source `gas-tests/d7-base/` is gitignored (backend code
+   stays out of the public repo); it lives in the synced OneDrive folder, sha256-pinned, and the owner
+   keeps their own pre-paste copy. From Save until step 4 the
    deployments still run their OLD versions (web) while triggers run HEAD [docs: head syncs with saved
    code; trigger→HEAD binding RECALLED]; the renamed helpers are internal to HEAD so triggers are
    consistent.
 4. Deploy → Manage deployments → each of the 4 → Edit → Version: New version, description "D7" →
    Deploy. URL unchanged (docs, P5). Record new version numbers.
-5. V1-V6. Rollback = re-select v75/v69/v67/v44 (R-3).
+5. V1-V6. Rollback, web = re-select v75/v69/v67/v44 (R-3). Rollback, TRIGGERS (Gate 3 review, MED):
+   triggers run HEAD, which re-selecting old versions does not touch. If a trigger breaks after the
+   Save (V6 red), paste the 10 BASE files (`gas-tests/d7-base/`, sha256 in
+   `gas-tests/evidence/2026-11-28-d7-base-sha256.txt`) back into the editor, all before one Save, the
+   same way as step 3. Until then `syncReservedOrders` is not flipping paid orders and
+   `cleanupStaleReservations` may expire them, so act within one trigger interval.
+6. Only after V1-V6 pass on all 4: R-4 key roll + Stripe log review.
+7. Mk2 docs written before D7 cite pre-rename names and pre-D7 Code.gs line numbers (Mk2 spec
+   §"status set authority" grep recipe, `logOrder(` is now `logOrder_(`). Re-derive those before Mk2
+   step 5; Mk2 code must call the `name_` helpers (`jsonResponse_`, `sanitizeForSheet_`, ...).
