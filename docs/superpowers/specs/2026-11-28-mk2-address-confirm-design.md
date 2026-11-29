@@ -512,3 +512,49 @@ Plan-review lenses: **V** (verification design) and **R** (sequencing and rollou
   snapshot contains no address-confirmation code. The owner records both deployments' IDs and current
   version numbers first, as the rollback target. After every later deploy, `store/exec?action=addr_get`
   must still answer `Unknown action`.
+
+## 9. A11 revision note (2026-11-29, Gate 3 review folds; owner not yet consulted on the open items)
+
+Source: Gate 3 fake-ultrareview `gas-tests/evidence/2026-11-29-gate3-review-wf_1a2de544-a41.md` (gitignored
+evidence) and its fold (`gas-tests/evidence/2026-11-29-gate3-fold-*.txt`). D1 build after the fold:
+`ADDR_BUILD b1ca9ffbc9c9` (after a second fold from the confirmation pass,
+`gas-tests/evidence/2026-11-29-gate3-confirmation-pass.md`). Requirement IDs below keep their existing priority; nothing here weakens one.
+
+- **R20 / R19 loop re-checks (review OPS-1, SEC-1/OPS-2; MED, reproduced).** Two overlapping live runs
+  emailed every remaining customer twice, because the loop trusted the snapshot taken before it started.
+  Before each send the loop now re-reads that order's Z cell, its AD cell and `ADDR_HALT`, and skips on any
+  of them. In test mode the R19 refusals are also re-run on the loop's own read. Each send logs one line
+  (code + result, no address data). The per-order re-read alone left a window (a second run reading Z between
+  the first run's send and its Z write; reproduced by the confirmation pass), so a **run marker** closes it:
+  under the prepare lock the sender refuses while `ADDR_SEND_RUNNING_LIVE` (or `_TEST`) holds a marker younger
+  than 6 minutes, otherwise sets its own; a finally clears it only if it still holds this run's id. A crashed
+  run's marker expires after 6 minutes (the Apps Script execution cap); a marker dated in the future or
+  unreadable counts as stale. The refusal names the marker's age. Not re-checked per order (residual): the live preflight, `ADDR_TEST_OK`,
+  and status/address changes made by hand during the at most 4.5-minute run; the link re-gates on those.
+- **R14 strip class (OPS-4, SEC-2).** The class is written with `\u` escapes, never literal invisible
+  characters, and now also strips C1/NEL, ALM, ZWSP (U+200B), LRM/RLM, LS/PS and BOM. ZWNJ/ZWJ (U+200C/U+200D) are
+  deliberately KEPT: Persian names, Devanagari conjuncts and ZWJ emoji need them. A source test fails on
+  any literal bidi/zero-width/format character in D1. (The R14 text above shows the class with literal
+  characters; read it as the escaped form.)
+- **R14 validation (UX-8).** The recipient name is required.
+- **R14 no-op guard (UX-2).** Both sides of the "nothing changed" comparison go through one normalizer
+  (strip, case rule, formula-guard apostrophe), so an unchanged lowercase intl postal or a field starting
+  with `- + = @` is a no-op, not a change.
+- **R15 tripwires (SEC-3).** Each step (quota probe, alert row, email, Discord) is isolated; a throw in one
+  records `no:error` and the others still run; the response stays JSON.
+- **Logs.** Every logged or returned exception text passes through a redactor that replaces email
+  addresses with `<email>` (a Gmail error can quote the recipient).
+- **R23 status (UX-1).** Adds a needs-manual count and one log line per needs-manual code.
+- **A5 / R7b ZIP repair (F1).** After writing Y, the code reads the cell back, logs
+  `zip-repair read-back <code>: typeof <type> <value>`, and refuses (no send for that order) on a mismatch.
+  That log line is the live "asserting read" plan §3.4's ZIP row needs.
+- **Stale cites after D7 (F3, F2-spec).** The D2 dispatch anchor is now `Code.gs:300-301` (was `:309-310`);
+  the snippet is `gas-tests/D2-dispatch.txt`. The fulfill Access Denied page is ContentService text now, not
+  HtmlService (§3). The ship-prefs debug block cited in §5 was removed by D7. Where R0c or O3 say to run
+  `syncReservedOrders` at the probe step, the plan governs: do not run it there (it writes).
+
+Open, for the owner (not folded): per-order link revocation vs "never clear AD before the deadline"
+(review TP-3); store each order's deadline/zone at send time vs freezing `ADDR_TZ` after the first live send
+(TP-1); a separate `ADDR_EXEC_URL` property, since `EXEC_URL` is also read by `interest.gs:35` (OPS-5); a
+sixth test-tab preview wrapper, which would amend R1 (F1 option). Follow-ups: UX-3..UX-7, OPS-3, TP-2, and
+making `backfillOrderAmounts` (`orderAmounts.gs:48-67`) skip rows whose AC or AB is set (TP-4).

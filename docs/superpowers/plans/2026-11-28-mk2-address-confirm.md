@@ -341,3 +341,19 @@ It is a separate change with its own `precommit-review` and threat-pass, and its
 - **Q1 resolved:** col X = Stripe `address.country` (`orderAmounts.gs:96`, `extractShipping_`
   `:78-99`), ISO-2 `[RECALLED: Stripe format]`; the step-4 preview confirms it on real data. **Q2:** Central.
 - **R0b:** with all 10 files present the collision gate runs fully (40/40, 0 skipped).
+
+## 9. Revision note (2026-11-29, Gate 3)
+
+- **D7 is live** on all four deployments (store versions v76 wwBg, v77 RyS7, v78 zkA_ = this feature's dedicated
+  deployment, v79 xTtD). These are the §6 post-D7 rollback targets. Re-export (R2) was not needed: the editor
+  holds exactly the local post-D7 files the owner pasted on 2026-11-28.
+- **Working copy.** Because the owner may paste the step-4 probe build at any time, root `AddrConfirm.gs` stays
+  frozen at the probe build `3bb065d8c05d` (copy `gas-tests/probe/`), and steps 5-7 were built in
+  `gas-tests/wip/AddrConfirm.gs` (tests: `ADDR_SRC_OVERRIDE`, sabotage: `ADDR_WIP`). After the probe passes,
+  the WIP is promoted to the root file for paste #2. The probe gate (§2 step 4) still precedes step 5's paste.
+- **D2 anchor** is `Code.gs:300-301` post-D7 (not `:309-310`). Snippet: `gas-tests/D2-dispatch.txt`.
+- **§3.4 ZIP row:** the live asserting read is the `zip-repair read-back <code>: typeof ... ` log line written by
+  the sender after each repair (spec §9 A11), not a preview line.
+- **§4 completeness** is enforced by `gas-tests/completeness.test.mjs` (40 P0 IDs, extracted). Its first run was
+  red on R13a and R22; rows M10b and M36 were added.
+- **Gate 3 review** (`fake-ultrareview`) and its folds are recorded in spec §9 (A11).

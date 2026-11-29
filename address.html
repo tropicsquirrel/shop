@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Clip-Boy Mk2 - Shipping Address</title>
+  <!--
+    Mk2 address confirmation page (spec docs/superpowers/specs/2026-11-28-mk2-address-confirm-design.md
+    R16/R17; plan D3). Rules this file keeps, enforced by gas-tests/page.test.mjs:
+      * every value from the server is rendered with textContent; no HTML sinks anywhere;
+      * no third-party resources (local font stack only; the only network peer is the /exec below);
+      * oc / t / test are read once, then removed from the address bar with history.replaceState.
+  -->
+  <style>
+    :root {
+      --pip-green: #33ff36;
+      --pip-dim: #1a9e1d;
+      --pip-bg: #000000;
+      --pip-border: #143314;
+      --pip-glow: rgba(51, 255, 54, 0.15);
+      --pip-amber: #ffb833;
+    }
+    [hidden] { display: none !important; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Courier New", monospace;
+      margin: 0;
+      background: var(--pip-bg);
+      color: var(--pip-green);
+      line-height: 1.5;
+      padding: 1rem;
+    }
+    .wrap {
+      max-width: 560px;
+      margin: 1.5rem auto;
+      border: 2px solid var(--pip-dim);
+      border-radius: 6px;
+      box-shadow: 0 0 30px var(--pip-glow);
+      padding: 1.25rem 1.25rem 1.75rem;
+    }
+    h1 { font-size: 1.35rem; margin: 0 0 0.25rem; text-shadow: 0 0 10px var(--pip-glow); }
+    .sub { color: var(--pip-dim); font-size: 0.95rem; }
+    .big { font-size: 1.05rem; }
+    .center { text-align: center; }
+    .badge { display: inline-block; border: 1px solid var(--pip-amber); color: var(--pip-amber); padding: 0 0.4rem; border-radius: 3px; font-size: 0.8rem; }
+    .banner { border: 1px solid var(--pip-green); padding: 0.6rem 0.75rem; border-radius: 4px; margin: 0.75rem 0 1rem; }
+    .note { border: 1px dashed var(--pip-amber); color: var(--pip-amber); padding: 0.6rem 0.75rem; border-radius: 4px; font-size: 0.92rem; margin: 0.75rem 0 1rem; }
+    .addr { border-left: 3px solid var(--pip-green); padding: 0.25rem 0 0.25rem 0.75rem; margin: 0.75rem 0; font-size: 1.05rem; overflow-wrap: anywhere; }
+    ul.items { margin: 0.25rem 0 0.75rem; padding-left: 1.25rem; }
+    .deadline { color: var(--pip-amber); }
+    label.f { display: block; color: var(--pip-dim); font-size: 0.82rem; margin: 0.55rem 0 0.15rem; }
+    input[type=text], select {
+      width: 100%;
+      background: var(--pip-border);
+      border: 1px solid var(--pip-dim);
+      color: var(--pip-green);
+      font-family: inherit;
+      font-size: 1rem;
+      padding: 0.5rem;
+      border-radius: 3px;
+    }
+    input[type=text]:focus, select:focus { outline: none; border-color: var(--pip-green); }
+    .row2 { display: flex; gap: 0.6rem; }
+    .row2 > div { flex: 1; }
+    button {
+      width: 100%;
+      background: transparent;
+      border: 2px solid var(--pip-green);
+      color: var(--pip-green);
+      font-family: inherit;
+      font-size: 1.05rem;
+      padding: 0.8rem;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-top: 0.5rem;
+      text-shadow: 0 0 6px var(--pip-glow);
+    }
+    button.secondary { border-color: var(--pip-dim); color: var(--pip-dim); }
+    button:active { background: var(--pip-green); color: var(--pip-bg); }
+    button:disabled { opacity: 0.5; cursor: default; }
+    .msg { margin-top: 0.9rem; min-height: 1.2rem; font-size: 0.95rem; color: var(--pip-amber); }
+    .hp { position: absolute; left: -9999px; top: -9999px; }
+    a { color: var(--pip-amber); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>&gt; CLIP-BOY MK2 SHIPPING</h1>
+    <div class="sub">Check the address we'll ship your order to. <span id="testBadge" class="badge" hidden>TEST LINK</span></div>
+
+    <div id="loading" class="center" style="margin-top:1.25rem">Loading your order...</div>
+
+    <!-- Invalid / expired / frozen: one generic state (the server gives one generic answer, R13) -->
+    <!-- SPEC-AMBIGUITY 1: R17 names an "invalid link" state but gives no copy. Run 1 promised "we'll ship to
+         the address you originally provided"; NOT repeated here, because invalid also covers frozen (R22),
+         halted (A1) and no-longer-eligible orders. SPEC-AMBIGUITY 2: after the replaceState scrub a reload has
+         no token (R17 "memory only"), so that case says "open the link from your email again". -->
+    <div id="invalid" hidden>
+      <p class="big" id="invalidMsg"></p>
+      <p class="sub">Questions? Email <a href="mailto:coruscantproductions@gmail.com">coruscantproductions@gmail.com</a>.</p>
+    </div>
+
+    <!-- Network trouble -->
+    <div id="netErr" hidden>
+      <p class="big">We couldn't reach our server.</p>
+      <p class="sub">Check your connection and try again. If it keeps happening, email <a href="mailto:coruscantproductions@gmail.com">coruscantproductions@gmail.com</a>.</p>
+      <button id="retryBtn" type="button">Try again</button>
+    </div>
+
+    <!-- The order and its address -->
+    <div id="view" hidden>
+      <div id="banner" class="banner" hidden></div>
+      <!-- SPEC-AMBIGUITY 3: the "updated" banner does not promise a confirmation email: R15.2 may skip it
+           (quota < 5, lifetime cap 10). SPEC-AMBIGUITY 4: countries are shown as the ISO-2 code stored in col X
+           (R13a returns codes only; Q1). -->
+      <p id="greeting" class="big"></p>
+      <p class="sub">Order <strong id="orderCode"></strong></p>
+      <ul id="items" class="items"></ul>
+      <div class="sub">We'll ship to:</div>
+      <div id="addrLines" class="addr"></div>
+      <p id="statusNote" class="sub" hidden></p>
+
+      <div id="editBlock" hidden>
+        <p>If this is right, you don't need to do anything. We'll ship here.</p>
+        <p class="sub">Need a change? Make it by <span id="deadline" class="deadline"></span>.</p>
+        <button id="confirmBtn" type="button">Confirm this address</button>
+        <button id="fixBtn" type="button" class="secondary">Fix my address</button>
+        <div id="actionMsg" class="msg"></div>
+      </div>
+
+      <!-- SPEC-AMBIGUITY 5: read-only copy follows R17 ("we're packing; email us"), though labels are made only after
+           the LATEST deadline (O1). A {reason:"closed"} answer to a write (WIP AddrConfirm.gs:496-498, itself a
+           SPEC-AMBIGUITY) re-reads the order and lands here. -->
+      <div id="closedBlock" class="note" hidden>
+        Changes closed on <span id="closedDeadline"></span>. We're packing orders now.
+        If something is wrong, email <a href="mailto:coruscantproductions@gmail.com">coruscantproductions@gmail.com</a>.
+      </div>
+    </div>
+
+    <!-- Correction form -->
+    <form id="form" hidden onsubmit="return false">
+      <p class="big">Fix my address</p>
+      <label class="f" for="f_name">Full name</label>
+      <input type="text" id="f_name" maxlength="80" autocomplete="name">
+      <label class="f" for="f_line1">Address line 1</label>
+      <input type="text" id="f_line1" maxlength="120" autocomplete="address-line1">
+      <label class="f" for="f_line2">Address line 2 (optional)</label>
+      <input type="text" id="f_line2" maxlength="120" autocomplete="address-line2">
+      <label class="f" for="f_city">City</label>
+      <input type="text" id="f_city" maxlength="80" autocomplete="address-level2">
+      <div class="row2">
+        <div>
+          <div id="stateSelWrap">
+            <label class="f" for="f_stateSel">State</label>
+            <select id="f_stateSel"></select>
+          </div>
+          <!-- SPEC-AMBIGUITY 6: PR/GU state is optional free text (R14: "[UNVERIFIED: how Stripe stored it]"). -->
+          <div id="stateTxtWrap" hidden>
+            <label class="f" for="f_stateTxt">State / region (optional)</label>
+            <input type="text" id="f_stateTxt" maxlength="40" autocomplete="address-level1">
+          </div>
+        </div>
+        <div>
+          <label class="f" for="f_postal" id="postalLabel">ZIP code</label>
+          <input type="text" id="f_postal" maxlength="20" autocomplete="postal-code">
+        </div>
+      </div>
+      <label class="f" for="f_country">Country</label>
+      <select id="f_country"></select>
+      <div class="sub" style="margin-top:0.5rem">Moving to a different country? Email <a href="mailto:coruscantproductions@gmail.com">coruscantproductions@gmail.com</a>.</div>
+
+      <!-- honeypot (ShipPrefs.gs:278) -->
+      <input class="hp" type="text" id="hp_url" name="hp_url" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+      <button id="saveBtn" type="button">Save this address</button>
+      <button id="cancelBtn" type="button" class="secondary">Cancel</button>
+      <div id="formMsg" class="msg"></div>
+    </form>
+  </div>
+
+  <script>
+  // Dedicated ship-prefs deployment (plan §8: AKfycbzkA_..., the same one shipping.html uses), never the store /exec.
+  const EXEC_URL = 'https://script.google.com/macros/s/AKfycbzkA_k6NGWSavjZrOGeQhFxAVc55z4rbpAAUzdhd36mdwlWPFTGmYIn6yBI-zTIhJfk/exec';
+  // Same list the server accepts for US (AddrConfirm.gs ADDR_US_STATES: 50 states + DC + AA/AE/AP).
+  const US_STATES = ('AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE '
+    + 'NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC AA AE AP').split(' ');
+  const NET_MSG = 'Network error. Please try again.';
+  const GENERIC_MSG = 'Something went wrong. Please try again.';
+
+  // Read the link once; after this the token lives only in memory (R17).
+  const qs = new URLSearchParams(location.search);
+  const OC = (qs.get('oc') || '').trim();
+  const TK = (qs.get('t') || '').trim();
+  const TEST = qs.get('test') === '1';
+  scrubUrl();
+
+  let current = null;   // last successful addr_get answer
+
+  function scrubUrl() {
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* not fatal */ }
+  }
+  function $(id) { return document.getElementById(id); }
+  function show(id, on) { $(id).hidden = !on; }
+  function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
+  function only(id) {
+    ['loading', 'invalid', 'netErr', 'view', 'form'].forEach(function (s) { show(s, s === id); });
+  }
+
+  function call(action, extra) {
+    let url = EXEC_URL + '?action=' + encodeURIComponent(action)
+      + '&oc=' + encodeURIComponent(OC) + '&t=' + encodeURIComponent(TK) + (TEST ? '&test=1' : '');
+    Object.keys(extra || {}).forEach(function (k) {
+      url += '&' + encodeURIComponent(k) + '=' + encodeURIComponent(extra[k]);
+    });
+    return fetch(url, { referrerPolicy: 'no-referrer' }).then(function (r) { return r.json(); });
+  }
+
+  function addrLines(a) {
+    a = a || {};
+    const sp = [a.state, a.postal].filter(Boolean).join(' ');
+    const cityLine = [a.city, sp].filter(Boolean).join(a.city && sp && a.state ? ', ' : ' ');
+    return [a.name, a.line1, a.line2, cityLine, a.country].filter(function (s) { return String(s || '').trim() !== ''; });
+  }
+
+  function showInvalid(noLink) {
+    only('invalid');
+    $('invalidMsg').textContent = noLink
+      ? 'Please open the link from your email again.'
+      : "This link isn't active. It may have expired, or part of it may be missing.";
+  }
+
+  function render(d, bannerText) {
+    current = d;
+    $('greeting').textContent = d.firstName ? ('Hi ' + d.firstName + '!') : 'Hi!';
+    $('orderCode').textContent = d.code;
+    const ul = $('items'); clear(ul);
+    (d.items || []).forEach(function (it) {
+      const li = document.createElement('li');
+      li.textContent = it.color + ' × ' + it.qty;
+      ul.appendChild(li);
+    });
+    const box = $('addrLines'); clear(box);
+    addrLines(d.address).forEach(function (s) {
+      const line = document.createElement('div');
+      line.textContent = s;
+      box.appendChild(line);
+    });
+    $('deadline').textContent = d.deadlineDisplay;
+    $('closedDeadline').textContent = d.deadlineDisplay;
+    let note = '';
+    if (d.updatedAt && (!d.confirmedAt || d.updatedAt >= d.confirmedAt)) note = 'You updated this address.';
+    else if (d.confirmedAt) note = "You've confirmed this address.";
+    $('statusNote').textContent = note;
+    show('statusNote', !!note);
+    show('editBlock', d.editable === true);
+    show('closedBlock', d.editable !== true);
+    $('banner').textContent = bannerText || '';
+    show('banner', !!bannerText);
+    $('actionMsg').textContent = '';
+    only('view');
+  }
+
+  function load(bannerText) {
+    if (!OC || !TK) { showInvalid(true); return Promise.resolve(); }
+    return call('addr_get').then(function (d) {
+      if (!d || d.ok !== true) { showInvalid(false); return; }
+      render(d, bannerText);
+    }).catch(function () { only('netErr'); });
+  }
+
+  // A write answered not-ok: invalid -> the invalid state; closed (deadline passed while the page was
+  // open) -> re-read, which renders read-only; anything else -> the server's text in msgId.
+  function failed(d, msgId) {
+    if (d && d.reason === 'invalid') { showInvalid(false); return Promise.resolve(); }
+    if (d && d.reason === 'closed') return load('');
+    $(msgId).textContent = (d && d.error) ? d.error : GENERIC_MSG;
+    return Promise.resolve();
+  }
+
+  function busy(btnId, on, label) {
+    const b = $(btnId);
+    if (on) { b.setAttribute('data-label', b.textContent); b.textContent = label; }
+    else if (b.getAttribute('data-label') !== null) { b.textContent = b.getAttribute('data-label'); }
+    b.disabled = on;
+  }
+
+  $('confirmBtn').addEventListener('click', function () {
+    $('actionMsg').textContent = '';
+    busy('confirmBtn', true, 'Saving...'); $('fixBtn').disabled = true;
+    call('addr_confirm').then(function (d) {
+      if (d && d.ok === true) return load("Thanks! Your address is confirmed. We'll ship here.");
+      return failed(d, 'actionMsg');
+    }).catch(function () { $('actionMsg').textContent = NET_MSG; })
+      .then(function () { busy('confirmBtn', false); $('fixBtn').disabled = false; });
+  });
+
+  function fillStates(sel, value) {
+    clear(sel);
+    const blank = document.createElement('option'); blank.value = ''; blank.textContent = '--'; sel.appendChild(blank);
+    US_STATES.forEach(function (s) {
+      const o = document.createElement('option'); o.value = s; o.textContent = s; sel.appendChild(o);
+    });
+    sel.value = US_STATES.indexOf(value) !== -1 ? value : '';
+  }
+
+  function syncCountry() {
+    const us = $('f_country').value === 'US';
+    show('stateSelWrap', us);
+    show('stateTxtWrap', !us);
+    $('postalLabel').textContent = (current && current.region === 'us') ? 'ZIP code' : 'Postal code (if you have one)';
+  }
+
+  $('fixBtn').addEventListener('click', function () {
+    if (!current) return;
+    const a = current.address || {};
+    $('f_name').value = a.name || '';
+    $('f_line1').value = a.line1 || '';
+    $('f_line2').value = a.line2 || '';
+    $('f_city').value = a.city || '';
+    $('f_postal').value = a.postal || '';
+    $('f_stateTxt').value = a.country === 'US' ? '' : (a.state || '');
+    fillStates($('f_stateSel'), a.state || '');
+    const sel = $('f_country'); clear(sel);
+    const list = (current.countries || []).slice();
+    if (a.country && list.indexOf(a.country) === -1) list.unshift(a.country);
+    list.forEach(function (c) {
+      const o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o);
+    });
+    sel.value = a.country || '';
+    $('formMsg').textContent = '';
+    $('hp_url').value = '';
+    syncCountry();
+    only('form');
+  });
+
+  $('f_country').addEventListener('change', syncCountry);
+
+  $('cancelBtn').addEventListener('click', function () { only('view'); });
+
+  $('saveBtn').addEventListener('click', function () {
+    const country = $('f_country').value;
+    const fields = {
+      name: $('f_name').value.trim(),
+      line1: $('f_line1').value.trim(),
+      line2: $('f_line2').value.trim(),
+      city: $('f_city').value.trim(),
+      state: country === 'US' ? $('f_stateSel').value : $('f_stateTxt').value.trim(),
+      postal: $('f_postal').value.trim(),
+      country: country,
+      hp_url: $('hp_url').value
+    };
+    $('formMsg').textContent = '';
+    busy('saveBtn', true, 'Saving...'); $('cancelBtn').disabled = true;
+    call('addr_update', fields).then(function (d) {
+      if (d && d.ok === true) {
+        return load(d.unchanged ? "That's the address we already have, so nothing changed."
+          : "Saved! We'll ship to the address below.");
+      }
+      return failed(d, 'formMsg');
+    }).catch(function () { $('formMsg').textContent = NET_MSG; })
+      .then(function () { busy('saveBtn', false); $('cancelBtn').disabled = false; });
+  });
+
+  $('retryBtn').addEventListener('click', function () { only('loading'); load(''); });
+
+  if (TEST) show('testBadge', true);
+  load('');
+  </script>
+</body>
+</html>
