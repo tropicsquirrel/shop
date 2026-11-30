@@ -97,3 +97,20 @@ These are checked by the rehearsal (RUNBOOK §R) and the first batch:
 
 Earlier hashes for the test files in the table above are superseded by this fold. The raw records are
 in `gas-tests/evidence/`.
+
+## Rehearsal 2 (live, spreadsheet copy, synthetic rows, 2026-11-29 ~22:10 Central, build 098588ab561f)
+
+- **Upload .xlsx:** ONE sheet with 5 rows (header + 4), no blank rows. ` =Rehearsal Four` is text,
+  `02904` is text, and the weights are numbers.
+- **Pirate Ship** (stopped before buying):
+  - it accepted and rated all 4 rows;
+  - box 6.25×4.25×3 with the per-row overrides;
+  - "Weight: Between 10.5 oz and 11.5 oz", so the ounces mapping is correct;
+  - Rubber Stamp 1 mapped;
+  - Email recipients ticked, with the owner's template.
+- **New operational rule:** Pirate Ship pre-selected UPS Ground Saver as "BEST". Ground Saver does not
+  print Rubber Stamps (Pirate Ship support article 1804193), so the runbook now requires a USPS service.
+- **Import:** written 3, `Voided` ignored 1, "exported, no label yet" 1. A re-run exported nothing new.
+- **Open:** the owner reported that downloading the copy spreadsheet itself as .xlsx gave one tab. That
+  contradicts review PF-1, and which file was downloaded has not been confirmed. The separate-file design
+  is kept, since it is verified working and safe either way.
