@@ -1,6 +1,7 @@
 # Pirate Ship CONUS export + tracking import: design (r3, 2026-11-29)
 
-Status: APPROVED r3 (Gate 1 closed after 3 rounds; both reviewers CLEAN). Q1/Q2 await the owner. Two reviewers: data integrity, and owner operations. §9
+Status: APPROVED r3 (Gate 1 closed after 3 rounds; both reviewers CLEAN). Owner answered Q1 = no,
+Q2 = yes (§7); SI-R7 is therefore not built. Two reviewers: data integrity, and owner operations. §9
 records what changed and why. Prior art:
 `docs/superpowers/research/2026-11-29-pirateship-export-prior-art.md` (cited as PA).
 
@@ -274,7 +275,15 @@ Each requirement is tagged P0 (must) or P1 (should).
    `PirateShip_*` and `PirateShip_Import` tabs. They hold names, addresses and emails. Sheets version
    history keeps a copy.
 
-## 7. Open questions (for the owner)
+## 7. Owner answers (2026-11-29)
+
+- **Q1: NO.** The import never changes Status, so SI-R7 is out of scope. The owner marks hand-offs
+  with the Fulfill terminal.
+- **Q2: YES.** Pirate Ship sends the tracking emails. The owner has made a tracking-email template
+  named `Clip-Boy Mk2` and set it as the default. §6 step 2 still requires ticking Email recipients
+  on each upload.
+
+The questions as they were asked:
 
 - **Q1. Mark `fulfilled` on import (SI-R7)?**
   - Recommendation now: **no** (changed after review).
