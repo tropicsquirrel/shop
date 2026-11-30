@@ -81,6 +81,8 @@ Each requirement is tagged P0 (must) or P1 (should).
        shipped box with the Fulfill terminal (`AddrConfirm.gs:58`).
      - Any other class is LISTED as "exported, now <class>", for example `exported, now refunded`.
        This warns the owner not to buy, or to void, a label for an order that changed after export.
+     - An order frozen (AD) after export, with no label yet, is LISTED as `exported, now frozen`
+       (A1.2).
      - The SE-R5 "marked" states override the "already exported" count for that order.
   2. **Not eligible:** class is not `eligible`. The reason is the class: `unpaid`, `refunded`,
      `check-stripe`, `packed`, or `unknown-status`.
@@ -240,8 +242,12 @@ Each requirement is tagged P0 (must) or P1 (should).
 
 ## 6. Owner procedure (goes into gas-tests/RUNBOOK.md at Gate 3)
 
-1. **Export.** Run `shipExportPreview`, then `shipExportRun`. Download the tab named on the `NEXT:`
-   line with File > Download > Microsoft Excel (.xlsx), not CSV: xlsx keeps text cells as text.
+1. **Export.** Run `shipExportPreview`, then `shipExportRun`. Open the SEPARATE one-sheet spreadsheet
+   linked on the `NEXT:` line and download THAT with File > Download > Microsoft Excel (.xlsx), not
+   CSV: xlsx keeps text cells as text.
+   - **Never download the store spreadsheet itself.** Its .xlsx contains every tab, Orders included
+     (amendment A1).
+   - After uploading, delete the separate file from Drive.
 2. **Upload** at https://ship.pirateship.com. Before buying:
    - Map every column: Name, Address Line 1, Address Line 2, City, State, Zip and Country to their
      address fields; Email to Email (the tracking email needs it); Order ID to Order ID; Rubber
@@ -319,6 +325,38 @@ Each one either fails safe or is checked in §6.
   `duplicate label`, which §6 step 5 resolves by hand. Checked at the first void.
 
 ## 9. Revision notes
+
+### A1: Gate 3 review amendments (2026-11-30)
+
+The Gate 3 review was a fake-ultrareview workflow with 4 lenses, a coherence pass, a threat pass,
+verification, and a confirmation pass on the folds. These amendments record what the code does
+after the folds.
+
+- **A1.1 Separate upload file** (review PF-1/OPS-1, HIGH; the owner chose this option on
+  2026-11-30).
+  - The finding: Sheets' File > Download > .xlsx exports EVERY tab `[RECALLED, unverified locally;
+    checked at the rehearsal]`. Downloading the store spreadsheet would therefore send all of Orders
+    to Pirate Ship.
+  - What the code now does: after the lock is released, `shipExportRun` also creates a NEW one-sheet
+    spreadsheet named like the upload tab, holding only the upload rows (text columns `@`). It reads
+    the file back and logs its link on the `NEXT:` line.
+  - If creating the file fails, the tab and the marks stay, and the log says to copy the tab to a new
+    spreadsheet by hand. If the file was created and a later step failed, the warning also gives the
+    partial file's link, so the owner can delete it (it holds addresses).
+  - A crash between the lock release and the file step leaves the tab and marks but no `NEXT:` line.
+    The next run reports "already exported", and the owner copies the tab by hand.
+  - The upload tab in the store spreadsheet stays as the record the SE-R5 checks read.
+  - New assumption **A-10:** `SpreadsheetApp.create` needs no permission beyond the ones the project
+    already has `[UNVERIFIED]`. If Google asks, the owner approves it once at the rehearsal.
+- **A1.2 SE-R2 rule 1 sub-outcome** (TP-1). An exported order (AF set, AG empty, tab present with
+  its code) whose AD freeze was set afterwards is LISTED as `exported, now frozen`, a warning,
+  instead of being counted as already exported.
+- **A1.3 SI-R6 report name** (TP-2). The import claims its report-tab name BEFORE any write, so a
+  collision refuses with nothing changed.
+- **A1.4 SE-R3 wording.** "Regenerated every run" means every run that exports at least one order.
+  A run with nothing to export writes no tabs.
+- **A1.5 Excluded tab growth** (PF-2). It grows past its 1000 default rows, as the build and report
+  tabs already did.
 
 ### r3: Gate 1 round 2
 
