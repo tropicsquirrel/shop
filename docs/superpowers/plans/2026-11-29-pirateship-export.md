@@ -330,6 +330,22 @@ Throughout §5.2, run ONLY the `ShipExport` functions in the copy. Never run an 
 
 ## 8. Revision notes
 
+### Gate 3 implementation notes (2026-11-30)
+
+**G7 lock budget.** B0 = **26**. The test asserts the literal: Sheets calls under the lock =
+`26 + 2 × exported`, measured at both 8 and 80 orders.
+- Each exported order costs 2 calls (`getRange` + `setValue` for its AF mark), not the 1 assumed
+  in p3. The fake ticks `getRange` too.
+- Pending and leftover tabs add 3 calls each (`getSheetByName`, `getLastRow`/`getRange`, read).
+  The preview's projection includes those terms.
+
+**Rule 8 (ZIP) cannot be sabotaged.** A US ZIP that fails it has already failed rule 6, because
+`addrNormPostal_` applies the same regex (`AddrConfirm.gs:89`). It stays in the code as a second
+check. The adjacent pairs 7+8 and 8+9 are therefore replaced by 7+9 and "6 shadows 8".
+
+**AF:AH.** These are addressed numerically (`getRange(1, 32, maxRows, 3)`), as AddrConfirm does.
+The fake therefore needs no multi-column A1 support.
+
 ### p3: Gate 2 round 2
 
 The rollout reviewer accepted keeping the lock across steps 1-5. The verification reviewer agreed,
