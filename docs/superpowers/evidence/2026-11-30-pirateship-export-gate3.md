@@ -7,7 +7,7 @@ hold customer data). The code and tests are gitignored too, so this manifest is 
 
 | Artifact | sha256 |
 |---|---|
-| `ShipExport.gs` (root = `gas-tests/wip/ShipExport.gs`), `SHIPX_BUILD ba9ba8de3942` | `8b2aa02ad0bce4ce0829047e6eccafd6c8bd34ddf09f971a6622bb2c0a0bd928` |
+| `ShipExport.gs` (root = `gas-tests/wip/ShipExport.gs`), `SHIPX_BUILD 098588ab561f` (after rehearsal 1) | `733f1393085a5e665da1c215250d90ac5e5f26c50bdcfdee1aab2dece86707a4` |
 | `AddrConfirm.gs` (unchanged; equals the step-0 record) | `ee8ebe910fd4d488f023a4adf5e564ebd3994b59693bc77db1f07f562d403141` |
 | `gas-tests/fakes.mjs` | `7761b0cca33b3fe7bdde2559b00865cecf3ab07d8b18b9406e0ea4e6ada27955` |
 | `gas-tests/harness.mjs` | `b582695e76d7c4aeb5447d40297a2d12c22b79dc67adcf14b345e3f524231a5d` |
@@ -78,3 +78,22 @@ These are checked by the rehearsal (RUNBOOK §R) and the first batch:
 - that a spreadsheet copy carries no triggers (A-9);
 - that `SpreadsheetApp.create` needs no new permission (A-10);
 - real Sheets display of Date cells, and real lock timing.
+
+## Rehearsal 1 (live, spreadsheet copy, synthetic rows, 2026-11-29 ~21:33 Central, build ba9ba8de3942)
+
+- **Classification:** 4 exported and 4 listed, all as expected.
+- **Upload file:** the downloaded .xlsx had ONE sheet. ZIP `02904` stayed text, and the weights were
+  numbers.
+- **DEFECT:** `=Rehearsal Four` became a formula even in a `@` cell. Fixed by spec A1.6:
+  - text starting with `=`, `+` or `-` gets one leading space;
+  - the read-back compares every text cell;
+  - the file formats only its data rows.
+- **Fake corrected:** the fake now models this live behavior.
+- **New sabotage rows S53-S55** are RED. S40, S49 and S51 were re-anchored and are RED; S46 is
+  superseded by S54.
+- **Suite:** 306/306.
+- **Independent confirmation:** no HIGH. Its MED (an apostrophe-guarded `'=` value) was refuted by the
+  existing SE-R4 tests, which read values through `addrCmpKey_`, and that strips the apostrophe.
+
+Earlier hashes for the test files in the table above are superseded by this fold. The raw records are
+in `gas-tests/evidence/`.

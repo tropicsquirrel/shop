@@ -355,6 +355,16 @@ after the folds.
   collision refuses with nothing changed.
 - **A1.4 SE-R3 wording.** "Regenerated every run" means every run that exports at least one order.
   A run with nothing to export writes no tabs.
+- **A1.6 Rehearsal 1 findings** (live, 2026-11-29, spreadsheet copy with synthetic rows).
+  - (a) `setValues` turns a string starting with `=` into a FORMULA even in a `@` cell. The test name
+    `=Rehearsal Four` showed `#ERROR!`. Every text upload value starting with `=`, `+` or `-` now gets
+    one leading space (` =Rehearsal Four`), so it is always stored as text.
+  - (b) SE-R5 step 3, and the separate file's check, now compare EVERY text cell of every row with what
+    was meant. Before, they compared only the Order ID column, which is how the formula went unnoticed.
+  - (c) The separate file formats only its data rows. Formatting all 1000 rows carried formatted blank
+    rows into the .xlsx, and Pirate Ship rejects blank rows.
+  - Also observed: the downloaded .xlsx had ONE sheet, ZIP `02904` arrived as text, and the weights
+    arrived as numbers.
 - **A1.5 Excluded tab growth** (PF-2). It grows past its 1000 default rows, as the build and report
   tabs already did.
 
